@@ -1,0 +1,53 @@
+{
+  "lastUpdated": "2026-05-06T11:00:00Z",
+  "rootFolder": "Swift Soft Demos",
+  "folders": [
+    { "name": "Images", "path": "/Images", "children": [] },
+    { "name": "Videos", "path": "/Videos", "children": [] },
+    { "name": "Documents", "path": "/Documents", "children": [] }
+  ],
+  "files": [
+    {
+      "name": "Welcome Banner.jpg",
+      "path": "/Images/Welcome Banner.jpg",
+      "folder": "/Images",
+      "type": "jpg",
+      "category": "image",
+      "size": 204800,
+      "modified": "2026-04-15T08:00:00Z",
+      "downloadUrl": "https://example.com/files/welcome-banner.jpg",
+      "thumbnailUrl": "https://example.com/files/welcome-banner-thumb.jpg"
+    },
+    {
+      "name": "Product Tour.mp4",
+      "path": "/Videos/Product Tour.mp4",
+      "folder": "/Videos",
+      "type": "mp4",
+      "category": "video",
+      "size": 10485760,
+      "modified": "2026-04-25T09:30:00Z",
+      "downloadUrl": "https://example.com/files/product-tour.mp4"
+    },
+    {
+      "name": "Onboarding Guide.pdf",
+      "path": "/Documents/Onboarding Guide.pdf",
+      "folder": "/Documents",
+      "type": "pdf",
+      "category": "pdf",
+      "size": 512000,
+      "modified": "2026-05-01T12:45:00Z",
+      "downloadUrl": "https://example.com/files/onboarding-guide.pdf"
+    },
+    {
+      "name": "Architecture Overview.pptx",
+      "path": "/Documents/Architecture Overview.pptx",
+      "folder": "/Documents",
+      "type": "pptx",
+      "category": "office",
+      "size": 2560000,
+      "modified": "2026-04-20T14:30:00Z",
+      "downloadUrl": "https://example.com/files/architecture-overview.pptx",
+      "embedUrl": "https://view.officeapps.live.com/op/embed.aspx?src=https%3A%2F%2Fexample.com%2Ffiles%2Farchitecture-overview.pptx"
+    }
+  ]
+}
