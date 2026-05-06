@@ -24,6 +24,28 @@ body {
 
 .app-shell { max-width: 1200px; margin: 0 auto; padding: 20px; }
 
+.login-screen {
+  background: var(--surface);
+  border-radius: 18px;
+  padding: 24px;
+  box-shadow: var(--shadow-md);
+  margin-bottom: 16px;
+}
+
+.login-screen.hidden {
+  display: none;
+}
+
+.login-btn {
+  border: 0;
+  border-radius: 12px;
+  color: #fff;
+  cursor: pointer;
+  font-weight: 700;
+  padding: 10px 14px;
+  background: linear-gradient(135deg, var(--primary), var(--primary-2));
+}
+
 .hero {
   position: relative;
   overflow: hidden;
@@ -78,6 +100,16 @@ h1 { margin: 8px 0; font-size: clamp(1.8rem, 4vw, 2.8rem); }
 }
 .chip-btn.active, .chip-btn:hover { background: rgba(255,255,255,0.36); transform: translateY(-1px); }
 
+.user-bar {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+
 .breadcrumbs {
   margin: 14px 0;
   background: var(--surface);
@@ -103,6 +135,28 @@ h1 { margin: 8px 0; font-size: clamp(1.8rem, 4vw, 2.8rem); }
 .folder-item-btn.active { border-color: var(--primary); background: rgba(102,126,234,0.08); }
 
 .stats { color: var(--muted); margin-bottom: 12px; font-weight: 700; }
+
+.sync-indicator {
+  margin: 6px 0 14px 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.loading-skeleton {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.skeleton-card {
+  height: 120px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.3s linear infinite;
+}
 
 .file-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
 .file-grid.list-mode { grid-template-columns: 1fr; }
@@ -145,6 +199,11 @@ h1 { margin: 8px 0; font-size: clamp(1.8rem, 4vw, 2.8rem); }
 @keyframes pulse {
   0%, 100% { transform: scale(1); opacity: 0.5; }
   50% { transform: scale(1.1); opacity: 0.3; }
+}
+
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }
 
 @media (max-width: 920px) {

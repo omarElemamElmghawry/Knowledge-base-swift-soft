@@ -1,31 +1,48 @@
 # Knowledge Base Web Resource
 
-Static web resource (HTML/CSS/JS/JSON) that displays files from OneDrive sharing links.
+Live OneDrive integration using `MSAL.js` + `Microsoft Graph` from a static frontend.
 
-## How to use
+## How it works
 
-1. Open `manifest.json`.
-2. Add folders under `folders`.
-3. Add files under `files`.
-4. For each file, set:
-   - `name`
-   - `folder`
-   - `category`: `image`, `video`, `pdf`, `office`, or `other`
-   - `downloadUrl`
-   - `embedUrl` (optional, mainly for office files)
-5. Upload the full project as your web resource package.
+1. User opens the web resource.
+2. User clicks **Connect to OneDrive** (first visit only).
+3. App acquires delegated Graph token via popup.
+4. App loads all folders/files from Graph based on configured root folder.
+5. App polls Graph delta endpoint to keep UI in sync with OneDrive changes.
 
-## OneDrive setup (no login flow)
+## One-time Microsoft Entra setup
 
-1. Open your source folder in OneDrive or SharePoint.
-2. Share files/folders as **Anyone with the link** and **View only**.
-3. Copy each file download link and place it in `downloadUrl`.
-4. For Word/Excel/PowerPoint files, either:
-   - set `embedUrl` directly from OneDrive embed URL, or
-   - omit `embedUrl` and the app will build Office embed URL from `downloadUrl`.
+1. Open **Azure Portal > Microsoft Entra ID > App registrations > New registration**.
+2. Name it: `Knowledge Base Web Resource`.
+3. Supported account type: **Single tenant**.
+4. Add **Redirect URI**:
+   - Platform: **Single-page application (SPA)**
+   - URI: your final hosted web resource URL
+5. Under **API permissions** add delegated permissions:
+   - `Files.Read.All`
+   - `Sites.Read.All` (required when the root is in SharePoint-backed locations)
+6. No client secret is needed for SPA.
+7. Copy:
+   - Application (client) ID
+   - Directory (tenant) ID
 
-## Notes
+## Configure app settings
 
-- Without backend/auth, any shared file URL in the manifest can be opened by anyone with access to the web resource.
-- Prefer short-lived/rotated links if your governance policy requires tighter control.
-- If files are renamed/moved in OneDrive, update `manifest.json`.
+Edit `config.json`:
+
+- `auth.clientId`: your app registration client ID
+- `auth.authority`: `https://login.microsoftonline.com/<tenant-id>`
+- `auth.redirectUri`: hosted app URL
+- `graphScopes`: Graph delegated scopes to request
+- `drive.driveId`: target OneDrive/SharePoint drive ID
+- `drive.rootFolderPath`: folder path to mirror
+- `pollIntervalMs`: delta polling interval (default `30000`)
+
+## Getting the drive ID
+
+After sign-in, use Graph Explorer and run one of:
+
+- `GET /me/drive` (if signed-in user owns the target folder)
+- `GET /users/{user-id}/drive` (if browsing another user's drive)
+
+Use the returned `id` as `drive.driveId`.

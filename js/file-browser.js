@@ -1,4 +1,4 @@
-import { formatBytes, normalizeFolderPath } from "./manifest-loader.js";
+import { formatBytes, normalizeFolderPath } from "./utils.js";
 
 function formatDate(value) {
   if (!value) return "-";
@@ -66,40 +66,69 @@ function renderBreadcrumb({ container, currentFolder, onOpenFolder }) {
 }
 
 export function createBrowserController({
-  manifest,
   folderTreeEl,
   fileGridEl,
   breadcrumbListEl,
   statsEl,
   emptyStateEl,
+  loadingSkeletonEl,
+  graphClient,
   onPreview,
 }) {
   const state = {
     viewMode: "grid",
     currentFolder: "/",
     query: "",
+    rootFolderId: "",
+    foldersByPath: new Map(),
+    cache: new Map(),
   };
 
-  function getVisibleFiles() {
-    const current = normalizeFolderPath(state.currentFolder);
+  function setLoading(isLoading) {
+    loadingSkeletonEl.classList.toggle("hidden", !isLoading);
+    fileGridEl.classList.toggle("hidden", isLoading);
+  }
+
+  function getCurrentPayload() {
+    const key = normalizeFolderPath(state.currentFolder);
+    return state.cache.get(key) ?? { folders: [], files: [] };
+  }
+
+  function getVisibleFiles(payload) {
     const query = state.query.trim().toLowerCase();
-    return manifest.files.filter((file) => {
-      const inFolder = current === "/" || normalizeFolderPath(file.folder) === current;
-      const match = !query || file.name.toLowerCase().includes(query);
-      return inFolder && match;
-    });
+    return payload.files.filter((file) => !query || file.name.toLowerCase().includes(query));
   }
 
   function updateStats(files) {
     statsEl.textContent = `${files.length} file(s)`;
   }
 
+  async function loadFolderDataByPath(folderPath) {
+    const normalizedPath = normalizeFolderPath(folderPath);
+    if (state.cache.has(normalizedPath)) {
+      return state.cache.get(normalizedPath);
+    }
+
+    const folderInfo = state.foldersByPath.get(normalizedPath);
+    if (!folderInfo) {
+      return { folders: [], files: [] };
+    }
+
+    const payload = await graphClient.listChildren(folderInfo.id, normalizedPath);
+    state.cache.set(normalizedPath, payload);
+    for (const folder of payload.folders) {
+      state.foldersByPath.set(normalizeFolderPath(folder.path), folder);
+    }
+    return payload;
+  }
+
   function render() {
-    const visibleFiles = getVisibleFiles();
+    const payload = getCurrentPayload();
+    const visibleFiles = getVisibleFiles(payload);
 
     renderFolderTree({
       container: folderTreeEl,
-      folders: manifest.folders,
+      folders: payload.folders,
       currentFolder: state.currentFolder,
       onOpenFolder: openFolder,
     });
@@ -119,13 +148,33 @@ export function createBrowserController({
     emptyStateEl.classList.toggle("hidden", visibleFiles.length !== 0);
   }
 
-  function openFolder(folderPath) {
+  async function openFolder(folderPath) {
     state.currentFolder = normalizeFolderPath(folderPath);
+    setLoading(true);
+    await loadFolderDataByPath(state.currentFolder);
+    setLoading(false);
     render();
   }
 
   return {
-    render,
+    async init({ rootFolderId, rootFolderPath }) {
+      const normalizedRootPath = normalizeFolderPath(rootFolderPath || "/");
+      state.rootFolderId = rootFolderId;
+      state.currentFolder = normalizedRootPath;
+      state.foldersByPath.set(normalizedRootPath, { id: rootFolderId, path: normalizedRootPath, name: "Root" });
+      setLoading(true);
+      await loadFolderDataByPath(normalizedRootPath);
+      setLoading(false);
+      render();
+    },
+    async refreshCurrentFolder() {
+      const key = normalizeFolderPath(state.currentFolder);
+      state.cache.delete(key);
+      await openFolder(key);
+    },
+    invalidateCache() {
+      state.cache.clear();
+    },
     setQuery(query) {
       state.query = query;
       render();

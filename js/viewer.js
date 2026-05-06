@@ -1,10 +1,10 @@
-function officeEmbedFrom(file) {
-  if (file.embedUrl) return file.embedUrl;
+function officeEmbedFrom(file, previewUrl) {
+  if (previewUrl) return previewUrl;
   if (!file.downloadUrl) return "";
   return `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(file.downloadUrl)}`;
 }
 
-function buildViewerContent(file) {
+function buildViewerContent(file, previewUrl) {
   const category = (file.category || "").toLowerCase();
   if (category === "image") {
     return `<img src="${file.downloadUrl}" alt="${file.name}" loading="lazy" />`;
@@ -16,7 +16,7 @@ function buildViewerContent(file) {
     return `<iframe title="${file.name}" src="${file.downloadUrl}"></iframe>`;
   }
   if (category === "office") {
-    return `<iframe title="${file.name}" src="${officeEmbedFrom(file)}"></iframe>`;
+    return `<iframe title="${file.name}" src="${officeEmbedFrom(file, previewUrl)}"></iframe>`;
   }
   return `
     <div class="fallback">
@@ -28,7 +28,7 @@ function buildViewerContent(file) {
   `;
 }
 
-export function createViewerController() {
+export function createViewerController(graphClient) {
   const modal = document.getElementById("viewerModal");
   const body = document.getElementById("viewerBody");
   const title = document.getElementById("viewerTitle");
@@ -40,10 +40,21 @@ export function createViewerController() {
     body.innerHTML = "";
   }
 
-  function open(file) {
+  async function open(file) {
     title.textContent = file.name;
-    downloadLink.href = file.downloadUrl || "#";
-    body.innerHTML = buildViewerContent(file);
+    let downloadUrl = file.downloadUrl || "#";
+    if (!downloadUrl && file.id) {
+      downloadUrl = await graphClient.getDownloadUrl(file.id);
+    }
+    file.downloadUrl = downloadUrl;
+
+    let previewUrl = "";
+    if ((file.category || "").toLowerCase() === "office" && file.id) {
+      previewUrl = await graphClient.getPreviewUrl(file.id);
+    }
+
+    downloadLink.href = downloadUrl || "#";
+    body.innerHTML = buildViewerContent(file, previewUrl);
     modal.classList.remove("hidden");
   }
 

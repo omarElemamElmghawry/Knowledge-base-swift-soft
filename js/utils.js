@@ -6,17 +6,6 @@ export async function loadJson(path) {
   return response.json();
 }
 
-export async function loadConfig() {
-  return loadJson("./config.json");
-}
-
-export async function loadManifest() {
-  const manifest = await loadJson("./manifest.json");
-  manifest.folders = manifest.folders ?? [];
-  manifest.files = manifest.files ?? [];
-  return manifest;
-}
-
 export function formatBytes(size) {
   if (!Number.isFinite(size)) return "-";
   const units = ["B", "KB", "MB", "GB"];

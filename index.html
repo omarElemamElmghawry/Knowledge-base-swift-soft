@@ -15,6 +15,12 @@
   </head>
   <body>
     <div class="app-shell">
+      <section id="loginScreen" class="login-screen">
+        <h2>Connect to OneDrive</h2>
+        <p>Sign in once to load folders and files live from OneDrive.</p>
+        <button id="loginBtn" class="login-btn" type="button">Connect to OneDrive</button>
+      </section>
+
       <header class="hero reveal">
         <div class="hero-bg" aria-hidden="true"></div>
         <div class="hero-content">
@@ -30,6 +36,10 @@
               <button id="gridViewBtn" class="chip-btn active" type="button">Grid</button>
               <button id="listViewBtn" class="chip-btn" type="button">List</button>
             </div>
+            <div id="userBar" class="user-bar hidden">
+              <span id="userLabel">Signed in</span>
+              <button id="logoutBtn" class="chip-btn" type="button">Sign out</button>
+            </div>
           </div>
         </div>
       </header>
@@ -37,6 +47,7 @@
       <nav class="breadcrumbs reveal" aria-label="Breadcrumb">
         <ol id="breadcrumbList"></ol>
       </nav>
+      <div id="syncIndicator" class="sync-indicator hidden">Last sync: never</div>
 
       <main class="layout">
         <aside class="sidebar reveal">
@@ -46,6 +57,11 @@
 
         <section class="content reveal">
           <div class="stats" id="stats"></div>
+          <div id="loadingSkeleton" class="loading-skeleton hidden">
+            <div class="skeleton-card"></div>
+            <div class="skeleton-card"></div>
+            <div class="skeleton-card"></div>
+          </div>
           <div id="fileGrid" class="file-grid" aria-live="polite"></div>
           <p id="emptyState" class="empty-state hidden">No files found in this folder.</p>
         </section>

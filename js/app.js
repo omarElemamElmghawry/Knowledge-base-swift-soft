@@ -1,8 +1,10 @@
-import { loadConfig, loadManifest } from "./manifest-loader.js";
+import { loadJson } from "./utils.js";
 import { createBrowserController } from "./file-browser.js";
 import { createViewerController } from "./viewer.js";
 import { setupSearch } from "./search.js";
 import { setupRevealAnimations } from "./animations.js";
+import { createAuthController } from "./auth.js";
+import { createGraphClient } from "./graph-client.js";
 
 function applyAppConfig(config) {
   const titleEl = document.getElementById("appTitle");
@@ -28,30 +30,120 @@ function setupViewToggle(browserController) {
 
 async function bootstrap() {
   try {
-    const [config, manifest] = await Promise.all([loadConfig(), loadManifest()]);
+    const config = await loadJson("./config.json");
     applyAppConfig(config);
 
-    const viewer = createViewerController();
+    const loginScreen = document.getElementById("loginScreen");
+    const loginBtn = document.getElementById("loginBtn");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const userBar = document.getElementById("userBar");
+    const userLabel = document.getElementById("userLabel");
+    const syncIndicator = document.getElementById("syncIndicator");
+
+    const auth = await createAuthController(config.auth, config.graphScopes || ["Files.Read.All"]);
+    const graphClient = createGraphClient({
+      getAccessToken: auth.getAccessToken,
+      driveId: config.drive.driveId,
+    });
+
+    const viewer = createViewerController(graphClient);
     const browser = createBrowserController({
-      manifest,
       folderTreeEl: document.getElementById("folderTree"),
       fileGridEl: document.getElementById("fileGrid"),
       breadcrumbListEl: document.getElementById("breadcrumbList"),
       statsEl: document.getElementById("stats"),
       emptyStateEl: document.getElementById("emptyState"),
+      loadingSkeletonEl: document.getElementById("loadingSkeleton"),
+      graphClient,
       onPreview: (file) => viewer.open(file),
+    });
+
+    async function loadData() {
+      let root;
+      if (config.drive.shareUrl) {
+        root = await graphClient.getRootFromShareUrl(config.drive.shareUrl);
+      } else {
+        root = await graphClient.getRootFolder(config.drive.rootFolderPath);
+      }
+      await browser.init({
+        rootFolderId: root.id,
+        rootFolderPath: config.drive.rootFolderPath || "/",
+      });
+      syncIndicator.classList.remove("hidden");
+      syncIndicator.textContent = `Last sync: ${new Date().toLocaleTimeString()}`;
+    }
+
+    async function startDeltaPolling() {
+      let deltaLink = null;
+      setInterval(async () => {
+        try {
+          syncIndicator.textContent = "Syncing...";
+          const delta = await graphClient.pollDelta(deltaLink);
+          deltaLink = delta.deltaLink || delta.nextLink || deltaLink;
+          if ((delta.changes || []).length > 0) {
+            browser.invalidateCache();
+            await browser.refreshCurrentFolder();
+          }
+          syncIndicator.textContent = `Last sync: ${new Date().toLocaleTimeString()}`;
+        } catch (error) {
+          console.error("Delta polling error", error);
+          syncIndicator.textContent = "Sync failed. Retrying...";
+        }
+      }, Number(config.pollIntervalMs) || 30000);
+    }
+
+    async function ensureSessionAndLoad() {
+      const account = auth.getActiveAccount();
+      if (!account) {
+        loginScreen.classList.remove("hidden");
+        return;
+      }
+      loginScreen.classList.add("hidden");
+      userBar.classList.remove("hidden");
+      userLabel.textContent = account.username || "Signed in";
+      try {
+        await loadData();
+        await startDeltaPolling();
+      } catch (error) {
+        if ((error?.message || "").includes("AUTH_INTERACTION_REQUIRED")) {
+          loginScreen.classList.remove("hidden");
+          loginBtn.disabled = false;
+          loginBtn.textContent = "Reconnect to OneDrive";
+          syncIndicator.classList.remove("hidden");
+          syncIndicator.textContent = "Session needs reconnect. Click Reconnect.";
+          return;
+        }
+        throw error;
+      }
+    }
+
+    loginBtn.addEventListener("click", async () => {
+      loginBtn.disabled = true;
+      loginBtn.textContent = "Redirecting...";
+      await auth.login();
+      // loginRedirect navigates away; no further code should run here.
+    });
+
+    logoutBtn.addEventListener("click", async () => {
+      logoutBtn.disabled = true;
+      try {
+        await auth.logout();
+      } catch (error) {
+        console.error("Logout error", error);
+      }
+      // logoutRedirect navigates away; no reload here.
     });
 
     setupSearch(document.getElementById("searchInput"), (query) => browser.setQuery(query));
     setupViewToggle(browser);
-    browser.render();
     setupRevealAnimations();
+    await ensureSessionAndLoad();
   } catch (error) {
     console.error(error);
     document.getElementById("fileGrid").innerHTML = `
       <article class="file-card">
         <h3>Could not load Knowledge Base data</h3>
-        <p class="file-meta">Check config.json and manifest.json paths and JSON syntax.</p>
+        <p class="file-meta">Check app permissions, shared folder access, and config.json values.</p>
       </article>
     `;
   }
