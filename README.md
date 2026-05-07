@@ -1,49 +1,54 @@
 # Knowledge Base Web Resource
 
-Live OneDrive integration using `MSAL.js` + `Microsoft Graph` from a static frontend.
+Live OneDrive integration using a **backend Graph proxy** (no user login in the browser).
 
 ## How it works
 
 1. User opens the web resource.
-2. User clicks **Connect to OneDrive** (first visit only).
-3. App acquires delegated Graph token via browser redirect flow.
-4. App loads all folders/files from Graph based on configured root folder.
-5. App polls Graph delta endpoint to keep UI in sync with OneDrive changes.
+2. Frontend calls backend APIs under `/api/OneDrive/*`.
+3. Backend gets an **app-only Graph token** (client credentials).
+4. Backend reads OneDrive content using `Sites.Selected` permission.
+5. Frontend renders folders/files and polls delta sync through backend.
 
-## One-time Microsoft Entra setup
+## Backend and Entra setup (required)
 
-1. Open **Azure Portal > Microsoft Entra ID > App registrations > New registration**.
-2. Name it: `Knowledge Base Web Resource`.
-3. Supported account type: **Single tenant**.
-4. Add **Redirect URI**:
-   - Platform: **Single-page application (SPA)**
-   - URI: your final hosted web resource URL
-5. Under **API permissions** add delegated permissions:
-   - `User.Read`
-   - `Files.Read`
-   - Add `Sites.Read.All` only if your tenant policy or target path requires it
-6. No client secret is needed for SPA.
-7. Copy:
-   - Application (client) ID
-   - Directory (tenant) ID
+### 1) Entra app registration
 
-## Configure app settings
+1. Open **Microsoft Entra admin center > App registrations**.
+2. Use existing app or create one for this integration.
+3. Add Microsoft Graph **Application** permission:
+   - `Sites.Selected`
+4. Click **Grant admin consent**.
+5. Create a secret in **Certificates & secrets** and copy its **Value**.
+
+### 2) Per-site grant (critical for Sites.Selected)
+
+`Sites.Selected` gives zero access until the app is granted to a specific site.
+
+Admin must grant read permission to:
+`https://excprotection-my.sharepoint.com/personal/mohanad_salah_excp_sa`
+
+Example (PowerShell with `PnP.PowerShell`):
+
+```powershell
+Grant-PnPAzureADAppSitePermission -AppId "<clientId>" -DisplayName "Knowledge Base" -Site "https://excprotection-my.sharepoint.com/personal/mohanad_salah_excp_sa" -Permissions Read
+```
+
+### 3) Backend config
+
+Set these values in `src/FormBuilder/appsettings.json` under `OneDrive`:
+
+- `TenantId`
+- `ClientId`
+- `ClientSecret`
+- `ShareUrl`
+
+## Frontend config
 
 Edit `config.json`:
 
-- `auth.clientId`: your app registration client ID
-- `auth.authority`: `https://login.microsoftonline.com/<tenant-id>`
-- `auth.redirectUri`: hosted app URL
-- `graphScopes`: Graph delegated scopes to request
-- `drive.driveId`: target OneDrive/SharePoint drive ID
-- `drive.rootFolderPath`: folder path to mirror
-- `pollIntervalMs`: delta polling interval (default `30000`)
+- `backendUrl`: FormBuilder backend base URL including language segment used by module routes (example: `https://swiftsoft.excp.sa:8000/en`)
+- `drive.shareUrl`: shared folder URL (kept for documentation/reference)
+- `pollIntervalMs`: delta polling interval in milliseconds
 
-## Getting the drive ID
-
-After sign-in, use Graph Explorer and run one of:
-
-- `GET /me/drive` (if signed-in user owns the target folder)
-- `GET /users/{user-id}/drive` (if browsing another user's drive)
-
-Use the returned `id` as `drive.driveId`.
+No `auth` or `graphScopes` are needed in frontend anymore.

@@ -3,8 +3,7 @@ import { createBrowserController } from "./file-browser.js";
 import { createViewerController } from "./viewer.js";
 import { setupSearch } from "./search.js";
 import { setupRevealAnimations } from "./animations.js";
-import { createAuthController } from "./auth.js";
-import { createGraphClient } from "./graph-client.js";
+import { createApiClient } from "./api-client.js";
 
 function applyAppConfig(config) {
   const titleEl = document.getElementById("appTitle");
@@ -33,11 +32,6 @@ async function bootstrap() {
     const config = await loadJson("./config.json");
     applyAppConfig(config);
 
-    const loginScreen = document.getElementById("loginScreen");
-    const loginBtn = document.getElementById("loginBtn");
-    const logoutBtn = document.getElementById("logoutBtn");
-    const userBar = document.getElementById("userBar");
-    const userLabel = document.getElementById("userLabel");
     const syncIndicator = document.getElementById("syncIndicator");
     const syncNowBtn = document.getElementById("syncNowBtn");
     const alertBanner = document.getElementById("alertBanner");
@@ -59,11 +53,30 @@ async function bootstrap() {
       return message.includes("accessdenied") || message.includes("access denied") || message.includes("(403)");
     }
 
-    const auth = await createAuthController(config.auth, config.graphScopes || ["User.Read", "Files.Read"]);
-    const graphClient = createGraphClient({
-      getAccessToken: auth.getAccessToken,
-      driveId: config.drive.driveId,
+    const apiClient = createApiClient({
+      backendUrl: config.backendUrl || "",
     });
+    let resolvedDriveId = "";
+    const graphClient = {
+      async getRootFolder() {
+        return apiClient.getRootFolder();
+      },
+      async getRootFromShareUrl() {
+        return apiClient.getRootFromShareUrl();
+      },
+      async listChildren(folderId, parentPath = "/") {
+        return apiClient.listChildren(folderId, parentPath, resolvedDriveId);
+      },
+      async getDownloadUrl(itemId) {
+        return apiClient.getDownloadUrl(itemId, resolvedDriveId);
+      },
+      async getPreviewUrl(itemId) {
+        return apiClient.getPreviewUrl(itemId, resolvedDriveId);
+      },
+      async pollDelta(deltaLink = null) {
+        return apiClient.pollDelta(resolvedDriveId, deltaLink);
+      },
+    };
 
     const viewer = createViewerController(graphClient);
     const browser = createBrowserController({
@@ -78,15 +91,11 @@ async function bootstrap() {
     });
 
     async function loadData() {
-      let root;
-      if (config.drive.shareUrl) {
-        root = await graphClient.getRootFromShareUrl(config.drive.shareUrl);
-      } else {
-        root = await graphClient.getRootFolder(config.drive.rootFolderPath);
-      }
+      const root = await graphClient.getRootFromShareUrl();
+      resolvedDriveId = root.driveId || "";
       await browser.init({
         rootFolderId: root.id,
-        rootFolderPath: config.drive.rootFolderPath || "/",
+        rootFolderPath: "/",
       });
       syncIndicator.classList.remove("hidden");
       syncIndicator.textContent = `Last sync: ${new Date().toLocaleTimeString()}`;
@@ -133,55 +142,22 @@ async function bootstrap() {
       setInterval(runSyncNow, Number(config.pollIntervalMs) || 30000);
     }
 
-    async function ensureSessionAndLoad() {
-      const account = auth.getActiveAccount();
-      if (!account) {
-        loginScreen.classList.remove("hidden");
-        return;
-      }
-      loginScreen.classList.add("hidden");
-      userBar.classList.remove("hidden");
+    async function loadAndStart() {
       syncNowBtn?.classList.remove("hidden");
-      userLabel.textContent = account.username || "Signed in";
       try {
         hideAlert();
         await loadData();
         startDeltaPolling();
       } catch (error) {
-        if ((error?.message || "").includes("AUTH_INTERACTION_REQUIRED")) {
-          loginScreen.classList.remove("hidden");
-          loginBtn.disabled = false;
-          loginBtn.textContent = "Reconnect to OneDrive";
-          syncIndicator.classList.remove("hidden");
-          syncIndicator.textContent = "Session needs reconnect. Click Reconnect.";
-          return;
-        }
         if (isAccessDeniedError(error)) {
           showAlert(
-            "Access denied: You do not have permission to this shared folder. Ask the owner/admin to share it with your account."
+            "Access denied: Backend app does not have access to this site. Ask admin to grant Sites.Selected for this OneDrive site."
           );
           return;
         }
         throw error;
       }
     }
-
-    loginBtn.addEventListener("click", async () => {
-      loginBtn.disabled = true;
-      loginBtn.textContent = "Redirecting...";
-      await auth.login();
-      // loginRedirect navigates away; no further code should run here.
-    });
-
-    logoutBtn.addEventListener("click", async () => {
-      logoutBtn.disabled = true;
-      try {
-        await auth.logout();
-      } catch (error) {
-        console.error("Logout error", error);
-      }
-      // logoutRedirect navigates away; no reload here.
-    });
 
     syncNowBtn?.addEventListener("click", async () => {
       await runSyncNow();
@@ -190,7 +166,7 @@ async function bootstrap() {
     setupSearch(document.getElementById("searchInput"), (query) => browser.setQuery(query));
     setupViewToggle(browser);
     setupRevealAnimations();
-    await ensureSessionAndLoad();
+    await loadAndStart();
   } catch (error) {
     console.error(error);
     const alertBanner = document.getElementById("alertBanner");
