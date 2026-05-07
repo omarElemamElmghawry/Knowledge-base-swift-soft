@@ -99,6 +99,7 @@ h1 { margin: 8px 0; font-size: clamp(1.8rem, 4vw, 2.8rem); }
   transition: transform 180ms ease, background 180ms ease;
 }
 .chip-btn.active, .chip-btn:hover { background: rgba(255,255,255,0.36); transform: translateY(-1px); }
+.chip-btn:disabled { opacity: 0.75; cursor: wait; transform: none; }
 
 .user-bar {
   display: inline-flex;
@@ -141,6 +142,16 @@ h1 { margin: 8px 0; font-size: clamp(1.8rem, 4vw, 2.8rem); }
   color: var(--muted);
   font-size: 0.9rem;
   font-weight: 700;
+}
+
+.alert-banner {
+  margin: 8px 0 14px 0;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-weight: 700;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #991b1b;
 }
 
 .loading-skeleton {

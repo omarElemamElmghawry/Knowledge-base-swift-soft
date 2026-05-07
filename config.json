@@ -7,7 +7,7 @@
     "authority": "https://login.microsoftonline.com/d0f6efe6-5bf8-45a8-aaf3-d502e31ce276",
     "redirectUri": "http://localhost:5500"
   },
-  "graphScopes": ["User.Read", "Sites.Read.All", "Files.Read.All"],
+  "graphScopes": ["User.Read", "Files.Read"],
   "drive": {
     "shareUrl": "https://excprotection-my.sharepoint.com/:f:/g/personal/mohanad_salah_excp_sa/IgDJqHSf5mgXTJVzx1jb7V6PAcozEyD31obP7x8JytZ5_jE?e=sZmzgb",
     "driveId": "",

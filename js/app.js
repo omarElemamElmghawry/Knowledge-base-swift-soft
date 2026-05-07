@@ -39,8 +39,27 @@ async function bootstrap() {
     const userBar = document.getElementById("userBar");
     const userLabel = document.getElementById("userLabel");
     const syncIndicator = document.getElementById("syncIndicator");
+    const syncNowBtn = document.getElementById("syncNowBtn");
+    const alertBanner = document.getElementById("alertBanner");
 
-    const auth = await createAuthController(config.auth, config.graphScopes || ["Files.Read.All"]);
+    function showAlert(message) {
+      if (!alertBanner) return;
+      alertBanner.textContent = message;
+      alertBanner.classList.remove("hidden");
+    }
+
+    function hideAlert() {
+      if (!alertBanner) return;
+      alertBanner.classList.add("hidden");
+      alertBanner.textContent = "";
+    }
+
+    function isAccessDeniedError(error) {
+      const message = String(error?.message || "").toLowerCase();
+      return message.includes("accessdenied") || message.includes("access denied") || message.includes("(403)");
+    }
+
+    const auth = await createAuthController(config.auth, config.graphScopes || ["User.Read", "Files.Read"]);
     const graphClient = createGraphClient({
       getAccessToken: auth.getAccessToken,
       driveId: config.drive.driveId,
@@ -73,23 +92,45 @@ async function bootstrap() {
       syncIndicator.textContent = `Last sync: ${new Date().toLocaleTimeString()}`;
     }
 
-    async function startDeltaPolling() {
-      let deltaLink = null;
-      setInterval(async () => {
-        try {
-          syncIndicator.textContent = "Syncing...";
-          const delta = await graphClient.pollDelta(deltaLink);
-          deltaLink = delta.deltaLink || delta.nextLink || deltaLink;
-          if ((delta.changes || []).length > 0) {
-            browser.invalidateCache();
-            await browser.refreshCurrentFolder();
-          }
-          syncIndicator.textContent = `Last sync: ${new Date().toLocaleTimeString()}`;
-        } catch (error) {
-          console.error("Delta polling error", error);
-          syncIndicator.textContent = "Sync failed. Retrying...";
+    let deltaLink = null;
+    let syncInProgress = false;
+
+    async function runSyncNow() {
+      if (syncInProgress) {
+        return;
+      }
+      syncInProgress = true;
+      if (syncNowBtn) {
+        syncNowBtn.disabled = true;
+        syncNowBtn.textContent = "Syncing...";
+      }
+      syncIndicator.textContent = "Syncing...";
+      try {
+        hideAlert();
+        const delta = await graphClient.pollDelta(deltaLink);
+        deltaLink = delta.deltaLink || delta.nextLink || deltaLink;
+        if ((delta.changes || []).length > 0) {
+          browser.invalidateCache();
+          await browser.refreshCurrentFolder();
         }
-      }, Number(config.pollIntervalMs) || 30000);
+        syncIndicator.textContent = `Last sync: ${new Date().toLocaleTimeString()}`;
+      } catch (error) {
+        console.error("Delta polling error", error);
+        if (isAccessDeniedError(error)) {
+          showAlert("Sync blocked by permissions. You do not have access to this shared folder.");
+        }
+        syncIndicator.textContent = "Sync failed. Retrying...";
+      } finally {
+        syncInProgress = false;
+        if (syncNowBtn) {
+          syncNowBtn.disabled = false;
+          syncNowBtn.textContent = "Sync now";
+        }
+      }
+    }
+
+    function startDeltaPolling() {
+      setInterval(runSyncNow, Number(config.pollIntervalMs) || 30000);
     }
 
     async function ensureSessionAndLoad() {
@@ -100,10 +141,12 @@ async function bootstrap() {
       }
       loginScreen.classList.add("hidden");
       userBar.classList.remove("hidden");
+      syncNowBtn?.classList.remove("hidden");
       userLabel.textContent = account.username || "Signed in";
       try {
+        hideAlert();
         await loadData();
-        await startDeltaPolling();
+        startDeltaPolling();
       } catch (error) {
         if ((error?.message || "").includes("AUTH_INTERACTION_REQUIRED")) {
           loginScreen.classList.remove("hidden");
@@ -111,6 +154,12 @@ async function bootstrap() {
           loginBtn.textContent = "Reconnect to OneDrive";
           syncIndicator.classList.remove("hidden");
           syncIndicator.textContent = "Session needs reconnect. Click Reconnect.";
+          return;
+        }
+        if (isAccessDeniedError(error)) {
+          showAlert(
+            "Access denied: You do not have permission to this shared folder. Ask the owner/admin to share it with your account."
+          );
           return;
         }
         throw error;
@@ -134,12 +183,22 @@ async function bootstrap() {
       // logoutRedirect navigates away; no reload here.
     });
 
+    syncNowBtn?.addEventListener("click", async () => {
+      await runSyncNow();
+    });
+
     setupSearch(document.getElementById("searchInput"), (query) => browser.setQuery(query));
     setupViewToggle(browser);
     setupRevealAnimations();
     await ensureSessionAndLoad();
   } catch (error) {
     console.error(error);
+    const alertBanner = document.getElementById("alertBanner");
+    const message = String(error?.message || "").toLowerCase();
+    if (alertBanner && (message.includes("accessdenied") || message.includes("access denied") || message.includes("(403)"))) {
+      alertBanner.textContent = "Access denied: Please verify folder sharing and app permissions.";
+      alertBanner.classList.remove("hidden");
+    }
     document.getElementById("fileGrid").innerHTML = `
       <article class="file-card">
         <h3>Could not load Knowledge Base data</h3>

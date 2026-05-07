@@ -6,7 +6,7 @@ Live OneDrive integration using `MSAL.js` + `Microsoft Graph` from a static fron
 
 1. User opens the web resource.
 2. User clicks **Connect to OneDrive** (first visit only).
-3. App acquires delegated Graph token via popup.
+3. App acquires delegated Graph token via browser redirect flow.
 4. App loads all folders/files from Graph based on configured root folder.
 5. App polls Graph delta endpoint to keep UI in sync with OneDrive changes.
 
@@ -19,8 +19,9 @@ Live OneDrive integration using `MSAL.js` + `Microsoft Graph` from a static fron
    - Platform: **Single-page application (SPA)**
    - URI: your final hosted web resource URL
 5. Under **API permissions** add delegated permissions:
-   - `Files.Read.All`
-   - `Sites.Read.All` (required when the root is in SharePoint-backed locations)
+   - `User.Read`
+   - `Files.Read`
+   - Add `Sites.Read.All` only if your tenant policy or target path requires it
 6. No client secret is needed for SPA.
 7. Copy:
    - Application (client) ID
